@@ -1,0 +1,42 @@
+[package]
+name = "containerd-shim-edgelet-wasm"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "containerd_shim_edgelet_wasm"
+path = "src/lib.rs"
+
+[[bin]]
+name = "containerd-shim-edgelet-wasm-v2"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+
+[features]
+default = ["wasi-http", "wasi-sockets", "wasi-nn-stub"]
+wasi-http = ["dep:hyper", "dep:wasmtime-wasi-http"]
+wasi-sockets = []
+wasi-nn-stub = []
+edgelet-fabric = []
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Pin the runwasi/containerd stack to a known-good set.
+containerd-shim = "=0.8.0"
+containerd-shim-wasm = { version = "=1.0.0", default-features = false }
+hyper = { version = "1", optional = true }
+libcgroups = "=0.5.3"
+libcontainer = { version = "=0.5.3", default-features = false, features = ["libseccomp", "systemd", "v1", "v2"] }
+libseccomp = "=0.3.0"
+oci-spec = { version = "=0.7.1", features = ["runtime"] }
+libc = "0.2"
+log = "0.4"
+tokio = { version = "1", features = ["macros", "signal"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+wasmtime = "42.0.2"
+wasmtime-wasi = "42.0.2"
+wasmtime-wasi-http = { version = "42.0.2", optional = true }
+

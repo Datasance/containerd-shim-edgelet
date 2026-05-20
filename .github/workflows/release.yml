@@ -1,0 +1,92 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-artifacts:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            platform: x86_64-linux-musl
+          - target: aarch64-unknown-linux-musl
+            platform: aarch64-linux-musl
+          - target: riscv64gc-unknown-linux-musl
+            platform: riscv64gc-linux-musl
+          - target: x86_64-unknown-linux-gnu
+            platform: x86_64-linux-gnu
+          - target: aarch64-unknown-linux-gnu
+            platform: aarch64-linux-gnu
+          - target: riscv64gc-unknown-linux-gnu
+            platform: riscv64gc-linux-gnu
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cross
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cross
+
+      - name: Build shim binary
+        run: |
+          cross build --locked --release \
+            --target "${{ matrix.target }}" \
+            -p containerd-shim-edgelet-wasm \
+            --bin containerd-shim-edgelet-wasm-v2
+
+      - name: Package artifact and checksum
+        env:
+          TARGET: ${{ matrix.target }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          BIN="containerd-shim-edgelet-wasm-v2"
+          ARCHIVE="${BIN}-${PLATFORM}.tar.gz"
+
+          mkdir -p dist
+          cp "target/${TARGET}/release/${BIN}" "dist/${BIN}"
+          tar -czf "${ARCHIVE}" -C dist "${BIN}"
+          sha256sum "${ARCHIVE}" > "${ARCHIVE}.sha256"
+
+      - name: Upload matrix artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: |
+            containerd-shim-edgelet-wasm-v2-${{ matrix.platform }}.tar.gz
+            containerd-shim-edgelet-wasm-v2-${{ matrix.platform }}.tar.gz.sha256
+
+  publish-release:
+    runs-on: ubuntu-24.04
+    needs: [build-artifacts]
+    steps:
+      - name: Download packaged artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Build aggregate checksum manifest
+        run: |
+          set -euo pipefail
+          shopt -s globstar
+          cat release-assets/**/*.sha256 > release-assets/SHA256SUMS
+
+      - name: Publish GitHub release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/**/*.tar.gz
+            release-assets/**/*.sha256
+            release-assets/SHA256SUMS

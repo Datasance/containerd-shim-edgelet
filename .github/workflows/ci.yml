@@ -1,0 +1,116 @@
+name: ci
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Lint
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Feature matrix checks
+        run: |
+          cargo check --locked --features wasi-http,wasi-sockets,wasi-nn-stub
+          cargo check --locked --no-default-features
+
+      - name: Unit tests
+        run: cargo test --locked
+
+      - name: Smoke command validation
+        run: bash scripts/smoke-ctr-containerd-v2.sh --dry-run
+
+  linux-target-builds:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - x86_64-unknown-linux-musl
+          - aarch64-unknown-linux-musl
+          - riscv64gc-unknown-linux-musl
+          - x86_64-unknown-linux-gnu
+          - aarch64-unknown-linux-gnu
+          - riscv64gc-unknown-linux-gnu
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cross
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cross
+
+      - name: Build shim for matrix target
+        run: |
+          cross build --locked --release \
+            --target "${{ matrix.target }}" \
+            -p containerd-shim-edgelet-wasm \
+            --bin containerd-shim-edgelet-wasm-v2
+
+  containerd-integration:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install containerd runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends containerd curl
+
+      - name: Build shim binary
+        run: cargo build --locked --release -p containerd-shim-edgelet-wasm --bin containerd-shim-edgelet-wasm-v2
+
+      - name: Configure containerd runtime contract
+        run: |
+          sudo install -m 0755 target/release/containerd-shim-edgelet-wasm-v2 /usr/local/bin/containerd-shim-edgelet-wasm-v2
+          sudo ln -sf /usr/local/bin/containerd-shim-edgelet-wasm-v2 /usr/local/bin/containerd-shim-wasm-v2
+          sudo containerd config default | sudo tee /etc/containerd/config.toml >/dev/null
+          cat <<'EOF' | sudo tee -a /etc/containerd/config.toml >/dev/null
+
+          [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.wasm]
+            runtime_type = 'io.containerd.edgelet.wasm.v2'
+            runtime_path = '/usr/local/bin/containerd-shim-edgelet-wasm-v2'
+
+          [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.wasm-local]
+            runtime_type = 'io.containerd.edgelet.wasm.v2'
+            runtime_path = '/usr/local/bin/containerd-shim-edgelet-wasm-v2'
+          EOF
+          sudo systemctl restart containerd
+          sudo systemctl --no-pager --full status containerd
+
+      - name: Run official containerd integration gate
+        run: bash scripts/test-containerd-integration.sh
+
+      - name: Upload containerd integration diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: containerd-integration-diagnostics
+          path: |
+            .artifacts/containerd-integration
+            /etc/containerd/config.toml

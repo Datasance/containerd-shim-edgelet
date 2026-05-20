@@ -67,10 +67,6 @@ jobs:
         with:
           tool: cross
 
-      - name: Configure protoc passthrough for cross containers
-        run: |
-          echo 'CROSS_CONTAINER_OPTS=--volume /usr/bin/protoc:/usr/bin/protoc:ro --volume /usr/include:/usr/include:ro' >> "$GITHUB_ENV"
-
       - name: Build shim for matrix target
         run: |
           cross build --locked --release \

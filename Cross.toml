@@ -18,9 +18,9 @@ file = "cross/Dockerfile.gnu"
 build-args = { BASE_IMAGE = "ghcr.io/cross-rs/x86_64-unknown-linux-gnu:main", CROSS_DEB_ARCH = "amd64" }
 
 [target.riscv64gc-unknown-linux-musl.dockerfile]
-file = "cross/Dockerfile.riscv.musl"
-build-args = { BASE_IMAGE = "ghcr.io/cross-rs/riscv64gc-unknown-linux-musl:edge", CROSS_DEB_ARCH = "riscv64" }
+file = "cross/Dockerfile.musl"
+build-args = { BASE_IMAGE = "ghcr.io/cross-rs/riscv64gc-unknown-linux-musl:main", CROSS_CMAKE_SYSTEM_PROCESSOR = "riscv64", CROSS_SYSROOT = "/usr/local/riscv64-linux-musl" }
 
 [target.riscv64gc-unknown-linux-gnu.dockerfile]
-file = "cross/Dockerfile.riscv.gnu"
+file = "cross/Dockerfile.gnu"
 build-args = { BASE_IMAGE = "ghcr.io/cross-rs/riscv64gc-unknown-linux-gnu:edge", CROSS_DEB_ARCH = "riscv64" }

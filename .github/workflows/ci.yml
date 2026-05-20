@@ -62,10 +62,10 @@ jobs:
       - name: Install Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@v1
 
-      - name: Install cross
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cross
+      # - name: Install cross
+      #   uses: taiki-e/install-action@v2
+      #   with:
+      #     tool: cross
 
       - name: Build shim for matrix target
         run: |

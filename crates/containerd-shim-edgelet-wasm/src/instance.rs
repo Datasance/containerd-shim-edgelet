@@ -1,15 +1,15 @@
 #[cfg(target_os = "linux")]
 mod linux {
-    use anyhow::{Context, Result, bail};
-    use containerd_shim_wasm::sandbox::Sandbox;
+    use anyhow::{bail, Context, Result};
     use containerd_shim_wasm::sandbox::context::{Entrypoint, RuntimeContext, WasmBinaryType};
-    use containerd_shim_wasm::shim::{Cli, Shim, Version, version};
+    use containerd_shim_wasm::sandbox::Sandbox;
+    use containerd_shim_wasm::shim::{version, Cli, Shim, Version};
     use tokio_util::sync::CancellationToken;
     use wasmtime::component::types::ComponentItem;
     use wasmtime::component::{Component, Linker};
     use wasmtime::{Config, Module, Precompiled, Store};
-    use wasmtime_wasi::p2::bindings::Command;
     use wasmtime_wasi::p1::{self as wasi_preview1, WasiP1Ctx};
+    use wasmtime_wasi::p2::bindings::Command;
     use wasmtime_wasi::{ResourceTable, WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
     #[cfg(feature = "wasi-http")]
     use wasmtime_wasi_http::bindings::ProxyPre;
@@ -205,7 +205,8 @@ mod linux {
             component: Component,
             func: &str,
         ) -> Result<i32> {
-            let target = ComponentTarget::new(component.component_type().exports(&self.engine), func);
+            let target =
+                ComponentTarget::new(component.component_type().exports(&self.engine), func);
 
             let mut linker: Linker<Preview2Ctx> = Linker::new(&self.engine);
             wasmtime_wasi::p2::add_to_linker_async(&mut linker)?;
@@ -230,10 +231,11 @@ mod linux {
                     }
                 }
                 ComponentTarget::Command => {
-                    let (mut store, linker) = store_for_context(&self.engine, Preview2Ctx::new(ctx)?)?;
+                    let (mut store, linker) =
+                        store_for_context(&self.engine, Preview2Ctx::new(ctx)?)?;
 
                     let command =
-                    Command::instantiate_async(&mut store, &component, &linker).await?;
+                        Command::instantiate_async(&mut store, &component, &linker).await?;
                     command
                         .wasi_cli_run()
                         .call_run(&mut store)
@@ -246,7 +248,8 @@ mod linux {
                     Ok(())
                 }
                 ComponentTarget::Core(func) => {
-                    let (mut store, linker) = store_for_context(&self.engine, Preview2Ctx::new(ctx)?)?;
+                    let (mut store, linker) =
+                        store_for_context(&self.engine, Preview2Ctx::new(ctx)?)?;
 
                     let pre = linker.instantiate_pre(&component)?;
                     let instance = pre.instantiate_async(&mut store).await?;
@@ -290,7 +293,10 @@ mod linux {
 
         #[cfg(feature = "wasi-sockets")]
         {
-            builder.allow_tcp(true).allow_udp(true).allow_ip_name_lookup(true);
+            builder
+                .allow_tcp(true)
+                .allow_udp(true)
+                .allow_ip_name_lookup(true);
         }
 
         Ok(builder)
@@ -316,7 +322,7 @@ mod linux {
     }
 
     async fn wait_for_signal() -> Result<i32> {
-        use tokio::signal::unix::{SignalKind, signal};
+        use tokio::signal::unix::{signal, SignalKind};
         let mut sigquit = signal(SignalKind::quit())?;
         let mut sigterm = signal(SignalKind::terminate())?;
 
@@ -381,10 +387,9 @@ mod linux {
 #[cfg(target_os = "linux")]
 pub use linux::bootstrap;
 #[cfg(all(target_os = "linux", feature = "wasi-http"))]
-pub(crate) use linux::{Preview2Ctx, envs_from_ctx};
+pub(crate) use linux::{envs_from_ctx, Preview2Ctx};
 
 #[cfg(not(target_os = "linux"))]
 pub fn bootstrap() -> anyhow::Result<()> {
     anyhow::bail!("containerd-shim-edgelet-wasm-v2 is only supported on linux targets")
 }
-

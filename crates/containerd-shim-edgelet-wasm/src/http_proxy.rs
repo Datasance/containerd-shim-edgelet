@@ -1,23 +1,23 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{Result, bail};
+use anyhow::{bail, Result};
 use containerd_shim_wasm::sandbox::context::RuntimeContext;
 use hyper::server::conn::http1;
 use tokio::net::{TcpListener, TcpStream};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use wasmtime::Store;
-use wasmtime_wasi_http::bindings::ProxyPre;
 use wasmtime_wasi_http::bindings::http::types::Scheme;
+use wasmtime_wasi_http::bindings::ProxyPre;
 use wasmtime_wasi_http::body::HyperOutgoingBody;
 use wasmtime_wasi_http::io::TokioIo;
 use wasmtime_wasi_http::{WasiHttpCtx, WasiHttpView};
 
-use crate::instance::{Preview2Ctx, envs_from_ctx};
+use crate::instance::{envs_from_ctx, Preview2Ctx};
 
 const DEFAULT_ADDR: SocketAddr =
     SocketAddr::new(IpAddr::V4(std::net::Ipv4Addr::new(0, 0, 0, 0)), 8080);
@@ -118,7 +118,11 @@ struct ProxyHandler {
 }
 
 impl ProxyHandler {
-    fn new(instance_pre: ProxyPre<Preview2Ctx>, env: Vec<(String, String)>, tracker: TaskTracker) -> Self {
+    fn new(
+        instance_pre: ProxyPre<Preview2Ctx>,
+        env: Vec<(String, String)>,
+        tracker: TaskTracker,
+    ) -> Self {
         Self {
             instance_pre,
             next_id: AtomicU64::from(0),
@@ -143,7 +147,10 @@ impl ProxyHandler {
         Store::new(self.instance_pre.engine(), ctx)
     }
 
-    async fn handle_request(self: Arc<Self>, req: Request) -> Result<hyper::Response<HyperOutgoingBody>> {
+    async fn handle_request(
+        self: Arc<Self>,
+        req: Request,
+    ) -> Result<hyper::Response<HyperOutgoingBody>> {
         let (sender, receiver) = tokio::sync::oneshot::channel();
         let req_id = self.next_req_id();
         let mut store = self.wasi_store_for_request(req_id);

@@ -23,13 +23,11 @@ if command -v apt-get >/dev/null 2>&1; then
   ${SUDO} apt-get update
   ${SUDO} apt-get install -y --no-install-recommends \
     ca-certificates curl git build-essential pkg-config \
-    protobuf-compiler libseccomp-dev libssl-dev clang cmake musl-tools \
-    containerd curl
+    protobuf-compiler libseccomp-dev libssl-dev clang cmake musl-tools
 elif command -v dnf >/dev/null 2>&1; then
   ${SUDO} dnf install -y \
     ca-certificates curl git gcc gcc-c++ make pkgconf-pkg-config \
-    protobuf-compiler libseccomp-devel openssl-devel clang cmake \
-    containerd
+    protobuf-compiler libseccomp-devel openssl-devel clang cmake
 else
   echo "unsupported distro: expected apt-get or dnf" >&2
   exit 1
@@ -58,10 +56,7 @@ if ! command -v cross >/dev/null 2>&1; then
   cargo install cross --locked
 fi
 
-${SUDO} systemctl enable containerd >/dev/null 2>&1 || true
-${SUDO} systemctl restart containerd >/dev/null 2>&1 || true
-
-for cmd in cargo rustc cross containerd ctr curl; do
+for cmd in cargo rustc cross curl; do
   if ! command -v "${cmd}" >/dev/null 2>&1; then
     echo "missing required command after setup: ${cmd}" >&2
     exit 1

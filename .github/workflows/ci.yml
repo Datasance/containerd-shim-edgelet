@@ -86,6 +86,11 @@ jobs:
       - name: Install Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@v1
 
+      - name: Install containerd runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends containerd
+
       - name: Build shim binary
         run: cargo build --locked --release -p containerd-shim-edgelet-wasm --bin containerd-shim-edgelet-wasm-v2
 

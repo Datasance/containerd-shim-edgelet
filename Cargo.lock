@@ -489,8 +489,6 @@ dependencies = [
 [[package]]
 name = "containerd-shimkit"
 version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b50ce3653eadfd6a56ca25b59e8c6cbdbe4f8c215b26a3ef3af06c330c44d74a"
 dependencies = [
  "anyhow",
  "caps",

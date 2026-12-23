@@ -1,5 +1,6 @@
 [workspace]
 members = ["crates/containerd-shim-edgelet-wasm"]
+exclude = ["third_party"]
 resolver = "2"
 
 [workspace.package]
@@ -12,3 +13,7 @@ panic = "abort"
 lto = "thin"
 strip = true
 
+
+[patch.crates-io]
+# Adds the task call "Pids". See third_party/containerd-shimkit/README-edgelet.md.
+containerd-shimkit = { path = "third_party/containerd-shimkit" }
